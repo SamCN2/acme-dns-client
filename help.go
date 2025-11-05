@@ -5,53 +5,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/acme-dns/acme-dns-client/pkg/client"
 )
-
-var (
-	usageExamples = map[string]string{
-		"check": `
-EXAMPLE USAGE:
-  Check the configuration for all domains configured in the system:
-    acme-dns-client check
-
-  Check the configuration for two domains; example.org and test.example.org:
-    acme-dns-client check -d 'example.org,test.example.org'
-`,
-		"register": `
-EXAMPLE USAGE:
-  Register a new acme-dns account for domain example.org, using acme-dns instance at acmedns.example.org:
-    acme-dns-client register -d example.org -s auth.acmedns.example.org
-  
-  Register a new acme-dns account for domain example.org, allow updates only from 198.51.100.0/24:
-    acme-dns-client register -d example.org -allow 198.51.100.0/24
-`}
-)
-
-type UsageFlag struct {
-	Name        string
-	Description string
-	Default     string
-}
-
-//PrintFlag prints out the flag name, usage string and default value
-func (f *UsageFlag) PrintFlag(max_length int) {
-	// Create format string, used for padding
-	format := fmt.Sprintf("   -%%-%ds %%s", max_length)
-	if f.Default != "" {
-		format = format + " (default: %s)\n"
-		fmt.Printf(format, f.Name, f.Description, f.Default)
-	} else {
-		format = format + "\n"
-		fmt.Printf(format, f.Name, f.Description)
-	}
-}
-
-func UsageCommandHeader(command string) {
-	fmt.Printf(`acme-dns-client - v%s
-
-Usage:	%s %s [OPTIONS]
-`, VERSION, filepath.Base(os.Args[0]), command)
-}
 
 func UsageGeneric() {
 	fmt.Printf(`acme-dns-client - v%s
@@ -93,15 +49,15 @@ EXAMPLE USAGE:
 
 func FSUsage(fset *flag.FlagSet) func() {
 	return func() {
-		UsageCommandHeader(fset.Name())
+		client.UsageCommandHeader(fset.Name(), VERSION)
 		fmt.Printf("\nOptions for %s:\n", fset.Name())
-		flags := make([]UsageFlag, 0)
+		flags := make([]client.UsageFlag, 0)
 		max_length := 0
 		fset.VisitAll(func(f *flag.Flag) {
 			if f.Name == "dangerous" {
 				return
 			}
-			flags = append(flags, UsageFlag{
+			flags = append(flags, client.UsageFlag{
 				Name:        f.Name,
 				Description: f.Usage,
 				Default:     f.DefValue,
@@ -115,7 +71,7 @@ func FSUsage(fset *flag.FlagSet) func() {
 		for _, f := range flags {
 			f.PrintFlag(max_length)
 		}
-		fmt.Printf(usageExamples[fset.Name()])
+		fmt.Printf(client.UsageExamples[fset.Name()])
 		fmt.Printf("\n")
 	}
 }

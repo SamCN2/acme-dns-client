@@ -11,18 +11,28 @@ import (
 )
 
 const (
-	storagepath = "/etc/acmedns/clientstorage.json"
-	VERSION     = "0.3"
+	VERSION = "0.3"
+)
+
+var (
+	// ACMEdnsServer is the default acme-dns server to use.
+	// This is set at build time.
+	ACMEdnsServer = ""
 )
 
 func main() {
 	conf := client.NewAcmednsConfig()
 	flag.Usage = UsageGeneric
 
+	// Determine default acme-dns server
+	if ACMEdnsServer == "" {
+		ACMEdnsServer = client.DefaultSrv
+	}
+
 	checkFlags := flag.NewFlagSet("check", flag.ExitOnError)
 	checkFlags.BoolVar(&conf.Verbose, "v", false, "Verbose output")
 	checkFlags.BoolVar(&conf.Debug, "vv", false, "Very verbose (DEBUG) output")
-	checkFlags.StringVar(&conf.DNSServer, "ns", "1.1.1.1:53", "Fallback DNS server and port to use for lookups")
+	checkFlags.StringVar(&conf.DNSServer, "ns", client.DefaultNs, "Fallback DNS server and port to use for lookups")
 	checkFlags.StringVar(&conf.Domain, "d", "", "Target domain name")
 
 	checkFlags.Usage = FSUsage(checkFlags)
@@ -31,11 +41,11 @@ func main() {
 	registerFlags.BoolVar(&conf.Dangerous, "dangerous", false, "Acknowledgement that this is a dangerous action")
 	registerFlags.BoolVar(&conf.Verbose, "v", false, "Verbose output")
 	registerFlags.BoolVar(&conf.Debug, "vv", false, "Very verbose (DEBUG) output")
-	registerFlags.StringVar(&conf.DNSServer, "ns", "1.1.1.1:53", "Fallback DNS server and port to use for lookups")
+	registerFlags.StringVar(&conf.DNSServer, "ns", client.DefaultNs, "Fallback DNS server and port to use for lookups")
 	registerFlags.StringVar(&conf.Domain, "d", "", "Target domain name")
 	registerFlags.StringVar(&conf.Server, "s",
-		"https://auth.acme-dns.io", "Acme-dns server instance to use")
-	registerFlags.StringVar(&conf.AllowList, "allow", "",
+		ACMEdnsServer, "Acme-dns server instance to use")
+	registerFlags.StringVar(&conf.AllowList, "allow", client.DefaultAllowFrom,
 		"Comma separated allowlist of CIDR masks that are allowed use this acme-dns account. (Default: allow from all)")
 
 	registerFlags.Usage = FSUsage(registerFlags)
@@ -43,13 +53,13 @@ func main() {
 	listFlags := flag.NewFlagSet("list", flag.ExitOnError)
 	listFlags.BoolVar(&conf.Verbose, "v", false, "Verbose output")
 	listFlags.BoolVar(&conf.Debug, "vv", false, "Very verbose (DEBUG) output")
-	listFlags.StringVar(&conf.DNSServer, "ns", "1.1.1.1:53", "Fallback DNS server and port to use for lookups")
+	listFlags.StringVar(&conf.DNSServer, "ns", client.DefaultNs, "Fallback DNS server and port to use for lookups")
 
 	listFlags.Usage = FSUsage(listFlags)
 
 	// Server flag for validation
 	flag.StringVar(&conf.Server, "s",
-		"https://auth.acme-dns.io", "Acme-dns server instance to use")
+		ACMEdnsServer, "Acme-dns server instance to use")
 
 	err := preflight()
 	if err != nil {
@@ -57,7 +67,7 @@ func main() {
 		os.Exit(1)
 	}
 	// Preflight should have ensured that we have the storagepath structure created
-	adnsClient := client.NewAcmednsClient(storagepath)
+	adnsClient := client.NewAcmednsClient(client.DefaultStoragePath)
 	adnsClient.Config = conf
 
 	if len(os.Args) < 2 {
@@ -97,8 +107,8 @@ func main() {
 
 func preflight() error {
 	var err error
-	if _, err = os.Stat(filepath.Dir(storagepath)); os.IsNotExist(err) {
-		err = os.Mkdir(filepath.Dir(storagepath), 0700)
+	if _, err = os.Stat(filepath.Dir(client.DefaultStoragePath)); os.IsNotExist(err) {
+		err = os.Mkdir(filepath.Dir(client.DefaultStoragePath), 0700)
 	}
 	return err
 }
